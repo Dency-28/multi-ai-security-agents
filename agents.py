@@ -1,4 +1,7 @@
 import boto3
+import os
+import subprocess
+import json
 from datetime import datetime, timezone
 
 # -----------------------------
@@ -73,20 +76,33 @@ def network_security_agent():
 # -----------------------------
 def code_security_agent():
     """
-    Simulated dependency scan.
-    Returns issues ONLY if vulnerabilities exist.
+    Scans local project for vulnerable dependencies using pip-audit.
+    Returns issues only if vulnerabilities exist.
     """
 
-    # Toggle this for demo
-    vulnerable = False  # change to True to simulate issues
+    # Path to project
+    project_path = os.path.abspath(".")
+    
+    # Run pip-audit (ensure pip-audit installed: pip install pip-audit)
+    try:
+        result = subprocess.run(
+            ["pip-audit", "-f", "json"],
+            cwd=project_path,
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        audit_results = json.loads(result.stdout)
+    except Exception as e:
+        print(f"⚠️ pip-audit error: {e}")
+        audit_results = []
 
-    if vulnerable:
-        issues = [
-            {"package": "log4j", "issue": "Critical vulnerability"},
-            {"package": "spring-core", "issue": "Deprecated version"}
-        ]
-    else:
-        issues = []
+    issues = []
+    for pkg in audit_results:
+        issues.append({
+            "package": pkg.get("name"),
+            "issue": pkg.get("vulns")[0]["id"] if pkg.get("vulns") else "Unknown"
+        })
 
     return {
         "agent": "Code Security Agent",
